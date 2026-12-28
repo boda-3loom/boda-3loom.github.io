@@ -320,6 +320,11 @@
       var a = el("a", null, String(i + 1));
       a.href = "#q" + (i + 1);
       a.dataset.nav = String(i);
+      a.addEventListener("click", function (ev) {
+        ev.preventDefault();
+        var t = document.getElementById("q" + (i + 1));
+        if (t) t.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
       nav.appendChild(a);
     });
     shell.appendChild(nav);
@@ -474,10 +479,15 @@
     else if (parts[0] === "capsule") { pageCapsule(); setNav("capsule"); }
     else if (parts[0] === "mistakes") { pageMistakes(); setNav("mistakes"); }
     else if (parts[0] === "exam") { pageExam(); setNav("exam"); }
+    else if (/^q\d+$/.test(parts[0])) {
+      pageExam(); setNav("exam");
+      var jump = document.getElementById(parts[0]);
+      if (jump) jump.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
     else { pageHome(); setNav("home"); }
     document.getElementById("mainnav").classList.remove("open");
     document.getElementById("menuBtn").setAttribute("aria-expanded", "false");
-    if (!h.startsWith("/exam")) window.scrollTo({ top: 0 });
+    if (!h.startsWith("/exam") && !/^q\d+$/.test(h)) window.scrollTo({ top: 0 });
     document.title = (C.meta && C.meta.title ? C.meta.title + " — " : "") +
       (parts[0] === "ch" ? (function () {
         var t = ""; C.chapters.forEach(function (c) { if (c.id === parts[1]) t = c.title; }); return t;
