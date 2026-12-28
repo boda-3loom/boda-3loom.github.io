@@ -123,7 +123,7 @@
 
     var answered = 0, correct = 0;
     var foot = el("div", "quiz-foot");
-    var pill = el("div", "score-pill", "0 / " + questions.length);
+    var pill = el("div", "score-pill", "0 of " + questions.length);
     var reset = el("button", "btn btn-line", "Try again");
     reset.type = "button";
 
@@ -150,7 +150,7 @@
           if (!right) exp.classList.add("bad");
           exp.innerHTML = (right ? "<b>Correct ✓</b> " : "<b>The correct answer is " + OPT_LETTER[q.a] + ":</b> ") + fmt(q.e || "");
           exp.classList.add("show");
-          pill.textContent = correct + " / " + questions.length + (answered === questions.length ? " — section done" : "");
+          pill.textContent = correct + " of " + questions.length + (answered === questions.length ? " — section done" : "");
         });
         optsBox.appendChild(b);
       });
