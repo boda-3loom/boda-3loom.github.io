@@ -55,6 +55,17 @@ a:hover{text-decoration:underline}
 .credit-line{font-size:13px;font-weight:600;color:#5a6b66;letter-spacing:.2px}
 .credit-line-ar{font-family:"Cairo","Segoe UI",Tahoma,sans-serif;color:var(--teal-deep);font-size:13px;letter-spacing:0}
 .credit-line-ar:after{content:"·";margin-inline-start:10px;color:#9aa8a3;font-weight:400}
+.credit-chip{
+  display:inline-flex;align-items:center;gap:8px;
+  background:linear-gradient(135deg,#0b4f4a,#127a6f);
+  color:#f2fffb;border-radius:999px;padding:7px 15px 7px 12px;
+  font-size:12.5px;font-weight:700;letter-spacing:.2px;line-height:1.2;
+  border:1px solid rgba(255,255,255,.16);
+  box-shadow:0 8px 20px -12px rgba(11,79,74,.9),inset 0 1px 0 rgba(255,255,255,.14);
+  white-space:nowrap;
+}
+.credit-chip .chip-ic{color:#f6c86a;flex:0 0 auto;display:block}
+.foot-credit .credit-chip{font-size:13px;padding:8px 17px 8px 14px}
 .mainnav{display:flex;align-items:center;gap:2px;flex-wrap:nowrap;margin-inline-start:auto;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none;max-width:100%}
 .mainnav::-webkit-scrollbar{display:none}
 .mainnav a{
@@ -273,6 +284,22 @@ table.data tr:nth-child(even) td{background:#fbfaf6}
 .foot-in{padding:26px 20px 30px;text-align:center}
 .foot-note{font-size:13.5px;color:var(--ink-soft);margin:0 0 8px}
 .foot-credit{font-size:13.5px;color:#5a6b66;margin:0;font-weight:600;letter-spacing:.2px}
+
+/* ---------- polish: focus, active, rhythm ---------- */
+a:focus-visible,button:focus-visible,.opt:focus-visible,.card:focus-visible,
+.dev-btn:focus-visible,.wa-card:focus-visible,.mainnav a:focus-visible,.credit-chip:focus-visible{
+  outline:3px solid rgba(15,118,110,.45);outline-offset:3px;
+}
+.btn:active{transform:translateY(0) scale(.985)}
+.btn-ghost:active,.btn-primary:active{transform:translateY(0) scale(.985)}
+.opt:active{transform:scale(.995)}
+.card:active,.dev-btn:active,.wa-card:active{transform:translateY(0)}
+.mainnav a:active{background:#e3e7dd}
+.card:focus-visible{box-shadow:var(--shadow-lg);border-color:#cfd9d3}
+.sec-head{margin:34px 0 14px}
+.sec-head h2{margin:0 0 2px}
+.cards{margin-bottom:6px}
+.site-foot .foot-credit{display:flex;justify-content:center;margin-top:6px}
 
 /* ---------- math typography ---------- */
 sup{font-size:.68em;line-height:0;vertical-align:super;font-weight:600}
