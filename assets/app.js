@@ -259,6 +259,53 @@
     return wrap;
   }
 
+  /* ---------- section nav grid ---------- */
+  var IC = {
+    home: '<path d="M4 11.2 12 4l8 7.2V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>',
+    ch1: '<path d="M9 3h6M10 3v6.2L4.8 18a2 2 0 0 0 1.7 3h11a2 2 0 0 0 1.7-3L14 9.2V3"/><path d="M7.5 14h9"/>',
+    ch2: '<circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="9" ry="4"/><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(60 12 12)"/>',
+    ch3: '<circle cx="12" cy="12" r="2.4"/><path d="M12 2.5v3.2M12 18.3v3.2M2.5 12h3.2M18.3 12h3.2"/><circle cx="12" cy="12" r="7.4"/>',
+    ch4: '<circle cx="7" cy="12" r="3"/><circle cx="17" cy="12" r="3"/><path d="M10 12h4"/>',
+    capsule: '<path d="M9 3 7 21M17 3l-2 18M3.5 8.5h17M3 15.5h17"/>',
+    mistakes: '<path d="M12 3.5 2.6 20h18.8z"/><path d="M12 9.2v4.6M12 17.1v.4"/>',
+    wrong: '<circle cx="12" cy="12" r="8.6"/><path d="M9.2 9.2l5.6 5.6M14.8 9.2l-5.6 5.6"/>',
+    exam: '<circle cx="12" cy="13" r="8"/><path d="M12 8.8V13l3 1.9M9 2.8h6"/>'
+  };
+  var NAV_ITEMS = [
+    { nav: "home", href: "#/", name: "Home", desc: "Start here" },
+    { nav: "ch1", href: "#/ch/ch1", name: "Chapter 1", desc: "Introduction to chemistry" },
+    { nav: "ch2", href: "#/ch/ch2", name: "Chapter 2", desc: "Atomic structure" },
+    { nav: "ch3", href: "#/ch/ch3", name: "Chapter 3", desc: "Electronic structure" },
+    { nav: "ch4", href: "#/ch/ch4", name: "Chapter 4", desc: "Bonds and shapes" },
+    { nav: "capsule", href: "#/capsule", name: "Numbers and formulas", desc: "Constants and conversions" },
+    { nav: "mistakes", href: "#/mistakes", name: "Mistakes bank", desc: "Common exam mistakes" },
+    { nav: "wrong", href: "#/wrong", name: "My wrong answers", desc: "Review what you missed" },
+    { nav: "exam", href: "#/exam", name: "Full exam", desc: EXAM.length + " questions · 120 minutes", exam: true }
+  ];
+  function navGrid(active) {
+    var wrap = el("section", "navgrid-wrap");
+    wrap.setAttribute("aria-label", "Sections");
+    var g = el("div", "navgrid");
+    NAV_ITEMS.forEach(function (it) {
+      var a = el("a", "ng-card" + (it.exam ? " ng-exam" : "") + (it.nav === active ? " on" : ""));
+      a.href = it.href;
+      if (it.nav === active) a.setAttribute("aria-current", "page");
+      a.innerHTML = '<span class="ng-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + IC[it.nav] + "</svg></span>" +
+        '<span class="ng-txt"><b>' + it.name + "</b><small>" + it.desc + "</small></span>";
+      g.appendChild(a);
+    });
+    wrap.appendChild(g);
+    return wrap;
+  }
+  function appendNavGrid(active) {
+    var grid = navGrid(active);
+    if (active === "home") {
+      var hero = main.querySelector(".hero");
+      if (hero && hero.parentNode === main) { main.insertBefore(grid, hero.nextSibling); return; }
+    }
+    main.appendChild(grid);
+  }
+
   /* ---------- pages ---------- */
   function pageHome() {
     var frag = document.createDocumentFragment();
@@ -514,15 +561,74 @@
       else window.localStorage.removeItem(EXAM_SUBMITTED_KEY);
     } catch (e) {}
   }
-  var examState = { answers: loadAnswers(), submitted: loadSubmitted() };
+  var EXAM_DURATION = 120 * 60;               /* seconds */
+  var EXAM_DEADLINE_KEY = "chem1-exam-deadline-en";
+  var EXAM_TOOK_KEY = "chem1-exam-took-en";
+  var EXAM_TIMEDOUT_KEY = "chem1-exam-timedout-en";
+  var examTickId = null;
+  function stopExamTimer() {
+    if (examTickId) { window.clearInterval(examTickId); examTickId = null; }
+  }
+  function loadDeadline() {
+    try { var v = parseInt(window.localStorage.getItem(EXAM_DEADLINE_KEY), 10); return v > 0 ? v : 0; }
+    catch (e) { return 0; }
+  }
+  function saveDeadline(ms) {
+    try {
+      if (ms) window.localStorage.setItem(EXAM_DEADLINE_KEY, String(ms));
+      else window.localStorage.removeItem(EXAM_DEADLINE_KEY);
+    } catch (e) {}
+  }
+  function loadTook() {
+    try { var v = parseInt(window.localStorage.getItem(EXAM_TOOK_KEY), 10); return isFinite(v) && v >= 0 ? v : null; }
+    catch (e) { return null; }
+  }
+  function saveTook(sec) {
+    try {
+      if (sec != null) window.localStorage.setItem(EXAM_TOOK_KEY, String(sec));
+      else window.localStorage.removeItem(EXAM_TOOK_KEY);
+    } catch (e) {}
+  }
+  function loadTimedOut() {
+    try { return window.localStorage.getItem(EXAM_TIMEDOUT_KEY) === "1"; } catch (e) { return false; }
+  }
+  function saveTimedOut(v) {
+    try {
+      if (v) window.localStorage.setItem(EXAM_TIMEDOUT_KEY, "1");
+      else window.localStorage.removeItem(EXAM_TIMEDOUT_KEY);
+    } catch (e) {}
+  }
+  function fmtClock(sec) {
+    if (!(sec > 0)) sec = 0;
+    var m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+    return (m < 10 ? "0" + m : String(m)) + ":" + (s < 10 ? "0" + s : String(s));
+  }
+  var examState = { answers: loadAnswers(), submitted: loadSubmitted(), took: loadTook(), timedOut: loadTimedOut() };
+  function finishExam(timedOut) {
+    stopExamTimer();
+    var deadline = loadDeadline();
+    var took = timedOut ? EXAM_DURATION
+      : (deadline ? Math.max(0, Math.min(EXAM_DURATION, EXAM_DURATION - Math.round((deadline - Date.now()) / 1000))) : EXAM_DURATION);
+    examState.submitted = true;
+    examState.took = took;
+    examState.timedOut = !!timedOut;
+    saveSubmitted(true);
+    saveTook(took);
+    saveTimedOut(!!timedOut);
+    showResult();
+  }
 
   function pageExam() {
     if (examState.submitted) { showResult(); return; }
+    var deadline = loadDeadline();
+    if (!deadline) { deadline = Date.now() + EXAM_DURATION * 1000; saveDeadline(deadline); }
+    if (deadline - Date.now() <= 0) { finishExam(true); return; }
     var shell = el("section", "exam-shell");
 
     var head = el("div");
     head.innerHTML = '<h1 style="font-size:clamp(22px,3.4vw,30px);margin-bottom:6px">The full exam</h1>' +
-      '<p style="color:#3d534f;margin:0 0 14px">' + EXAM.length + ' multiple choice questions on the four chapters. Answer what you know and leave the rest, then press "Check my answers" to see your score and the breakdown by chapter.</p>';
+      '<p style="color:#3d534f;margin:0 0 14px">' + EXAM.length + ' multiple choice questions on the four chapters. Answer what you know and leave the rest, then press "Check my answers" to see your score and the breakdown by chapter.</p>' +
+      '<p style="color:#3d534f;margin:0 0 14px">You have <b>120 minutes</b>. The clock starts the moment you open the exam and it keeps running if you leave the page and come back, so the time you see is the time you really have left. When it reaches zero the exam is handed in on its own.</p>';
     shell.appendChild(head);
 
     var bar = el("div", "exam-bar");
@@ -534,8 +640,25 @@
     navToggle.type = "button";
     navToggle.style.padding = "8px 14px";
     navToggle.style.fontSize = "14px";
-    bar.appendChild(meta); bar.appendChild(prog); bar.appendChild(navToggle);
+    var timerEl = el("div", "exam-timer");
+    timerEl.setAttribute("role", "timer");
+    timerEl.innerHTML = '<svg class="t-ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.8 1.8M9 2.8h6"/></svg>' +
+      '<span class="t-lab">Time left</span><span class="t-val">--:--</span>';
+    var tVal = timerEl.querySelector(".t-val");
+    bar.appendChild(timerEl); bar.appendChild(meta); bar.appendChild(prog); bar.appendChild(navToggle);
     shell.appendChild(bar);
+
+    function paintTimer() {
+      var left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
+      tVal.textContent = fmtClock(left);
+      timerEl.setAttribute("aria-label", "Time left " + fmtClock(left));
+      timerEl.classList.toggle("warn", left > 300 && left <= 600);
+      timerEl.classList.toggle("danger", left <= 300);
+      if (left <= 0) { finishExam(true); return; }
+    }
+    paintTimer();
+    stopExamTimer();
+    examTickId = window.setInterval(paintTimer, 1000);
 
     var nav = el("div", "navigator");
     EXAM.forEach(function (q, i) {
@@ -612,13 +735,15 @@
         if (target) target.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
       }
-      examState.submitted = true;
-      saveSubmitted(true);
-      showResult();
+      finishExam(false);
     });
   }
 
   function showResult() {
+    stopExamTimer();
+    var tookSec = examState.took != null ? examState.took : loadTook();
+    var timedOut = examState.timedOut != null ? examState.timedOut : loadTimedOut();
+    if (tookSec == null) tookSec = EXAM_DURATION;
     var total = EXAM.length, score = 0;
     var perCh = {};
     EXAM.forEach(function (q, i) {
@@ -643,8 +768,17 @@
       "</svg>" +
       '<div class="val">' + pct + '%<small>' + score + " of " + total + "</small></div></div>" +
       "<h3>" + (pct >= 80 ? "Excellent, you are ready for the final" : pct >= 60 ? "Good, a few points need review" : "Go back over the chapters") + "</h3>" +
-      "<p>You answered " + score + " questions correctly out of " + total + ".</p>";
+      "<p>You answered " + score + " questions correctly out of " + total + ".</p>" +
+      '<p class="res-time">Time taken: <b>' + fmtClock(tookSec) + "</b> of 120:00</p>";
     shell.appendChild(res);
+
+    if (timedOut) {
+      var answered = Object.keys(examState.answers).length;
+      var tu = el("div", "timeup");
+      tu.innerHTML = "<div><b>Time's up.</b> The 120 minutes ran out, so the exam was handed in automatically. " +
+        answered + " of " + total + " questions were answered before the clock stopped.</div>";
+      shell.appendChild(tu);
+    }
 
     var bd = el("div", "breakdown");
     C.chapters.forEach(function (ch) {
@@ -674,9 +808,12 @@
     var b1 = el("button", "btn btn-solid", "Retake the exam");
     b1.type = "button";
     b1.addEventListener("click", function () {
-      examState = { answers: {}, submitted: false };
+      examState = { answers: {}, submitted: false, took: null, timedOut: false };
       saveAnswers({});
       saveSubmitted(false);
+      saveDeadline(0);
+      saveTook(null);
+      saveTimedOut(false);
       location.hash = "#/exam";
       route();
     });
@@ -687,10 +824,16 @@
     again.appendChild(b1); again.appendChild(b2); again.appendChild(b3);
     shell.appendChild(again);
     main.appendChild(shell);
+    appendNavGrid("exam");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   /* ---------- router ---------- */
+  function syncHeadHeight() {
+    var head = document.querySelector(".topbar");
+    if (head) document.documentElement.style.setProperty("--headh", head.offsetHeight + "px");
+  }
+  window.addEventListener("resize", syncHeadHeight);
   function setNav(name) {
     Array.prototype.forEach.call(document.querySelectorAll(".mainnav a"), function (a) {
       a.classList.toggle("on", a.dataset.nav === name);
@@ -700,18 +843,23 @@
     var h = location.hash.replace(/^#/, "") || "/";
     main.innerHTML = "";
     var parts = h.split("/").filter(Boolean);
-    if (parts.length === 0) { pageHome(); setNav("home"); }
-    else if (parts[0] === "ch" && parts[1]) { pageChapter(parts[1]); setNav(parts[1]); }
-    else if (parts[0] === "capsule") { pageCapsule(); setNav("capsule"); }
-    else if (parts[0] === "mistakes") { pageMistakes(); setNav("mistakes"); }
-    else if (parts[0] === "wrong") { pageWrong(); setNav("wrong"); }
-    else if (parts[0] === "exam") { pageExam(); setNav("exam"); }
+    stopExamTimer();
+    var active = "home";
+    if (parts.length === 0) { pageHome(); active = "home"; }
+    else if (parts[0] === "ch" && parts[1]) { pageChapter(parts[1]); active = parts[1]; }
+    else if (parts[0] === "capsule") { pageCapsule(); active = "capsule"; }
+    else if (parts[0] === "mistakes") { pageMistakes(); active = "mistakes"; }
+    else if (parts[0] === "wrong") { pageWrong(); active = "wrong"; }
+    else if (parts[0] === "exam") { pageExam(); active = "exam"; }
     else if (/^q\d+$/.test(parts[0])) {
-      pageExam(); setNav("exam");
+      pageExam(); active = "exam";
       var jump = document.getElementById(parts[0]);
       if (jump) jump.scrollIntoView({ behavior: "smooth", block: "start" });
     }
-    else { pageHome(); setNav("home"); }
+    else { pageHome(); active = "home"; }
+    setNav(active);
+    if (!document.querySelector(".navgrid-wrap")) appendNavGrid(active);
+    syncHeadHeight();
     document.getElementById("mainnav").classList.remove("open");
     document.getElementById("menuBtn").setAttribute("aria-expanded", "false");
     if (!h.startsWith("/exam") && !/^q\d+$/.test(h)) window.scrollTo({ top: 0 });
