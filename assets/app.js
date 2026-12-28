@@ -28,6 +28,11 @@
     });
     return t;
   }
+  function subify(t) {
+    return t.replace(/~([0-9]+|[a-z])/g, function (m, d) {
+      return "<sub>" + d + "</sub>";
+    });
+  }
   function fracify(t) {
     var stack = [], out = "";
     for (var i = 0; i < t.length; i++) {
@@ -51,7 +56,7 @@
   }
   function fmt(s) {
     var t = esc(s).replace(/\n/g, "<br>");
-    return fracify(supify(t));
+    return fracify(supify(subify(t)));
   }
   var OPT_LETTER = ["A", "B", "C", "D"];
 
@@ -171,7 +176,7 @@
     var frag = document.createDocumentFragment();
     var hero = el("section", "hero");
     hero.innerHTML =
-      '<span class="eyebrow">General Chemistry 1 · the five chapters</span>' +
+      '<span class="eyebrow">General Chemistry 1 · the four chapters</span>' +
       "<h1>Interactive final review</h1>" +
       '<p class="lede">Full explanations built from the official lecture notes, with multiple choice questions after every section that mark themselves and explain the answer, and a 60-question exam at the end that scores you and breaks the result down by chapter.</p>' +
       '<div class="hero-cta">' +
@@ -183,8 +188,8 @@
     var stats = el("section", "stats");
     var nQ = Object.keys(QZ).reduce(function (s, k) { return s + (QZ[k] || []).length; }, 0);
     [
-      ["5", "chapters in the course"],
-      [String(nQ), "questions after each section"],
+      ["4", "chapters in the course"],
+      [String(nQ), "questions across the four chapters"],
       [String(EXAM.length), "questions in the full exam"],
       ["1", "numbers and formulas capsule"]
     ].forEach(function (s) {
@@ -336,7 +341,7 @@
 
     var head = el("div");
     head.innerHTML = '<h1 style="font-size:clamp(22px,3.4vw,30px);margin-bottom:6px">The full exam</h1>' +
-      '<p style="color:#3d534f;margin:0 0 14px">' + EXAM.length + ' multiple choice questions on the five chapters. Answer what you know and leave the rest, then press "Check my answers" to see your score and the breakdown by chapter.</p>';
+      '<p style="color:#3d534f;margin:0 0 14px">' + EXAM.length + ' multiple choice questions on the four chapters. Answer what you know and leave the rest, then press "Check my answers" to see your score and the breakdown by chapter.</p>';
     shell.appendChild(head);
 
     var bar = el("div", "exam-bar");

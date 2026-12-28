@@ -192,6 +192,7 @@ table.data tr:nth-child(even) td{background:#fbfaf6}
 .ar-block p{margin:0 0 10px}
 .ar-block p:last-child{margin-bottom:12px}
 .ar-block sup{font-size:.66em}
+.ar-block sub{font-size:.66em}
 
 .ch-next{display:flex;justify-content:space-between;gap:12px;margin:22px 0 10px;flex-wrap:wrap}
 
@@ -273,6 +274,7 @@ table.data tr:nth-child(even) td{background:#fbfaf6}
 
 /* ---------- math typography ---------- */
 sup{font-size:.68em;line-height:0;vertical-align:super;font-weight:600}
+sub{font-size:.68em;line-height:0;vertical-align:sub;font-weight:600}
 .frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 4px;line-height:1.12;font-size:.98em}
 .frac .n{border-bottom:1.6px solid currentColor;padding:0 6px 1px}
 .frac .d{padding:1px 6px 0}
