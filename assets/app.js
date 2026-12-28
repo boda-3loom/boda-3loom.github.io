@@ -16,14 +16,44 @@
     return String(s == null ? "" : s)
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
-  function fmt(s) {
-    var t = esc(s).replace(/\n/g, "<br>");
-    t = t.replace(/(\d[\d.,]*)\s*(?:×|x)\s*10\^(-?\d+)/g, '<span class="ltr">$1 × 10<sup>$2</sup></span>');
-    t = t.replace(/(^|[^\d.])(10)\^(-?\d+)/g, '$1<span class="ltr">$2<sup>$3</sup></span>');
-    t = t.replace(/\{([^{}|]+)\|([^{}|]+)\}/g, '<span class="frac"><span class="n">$1</span><span class="d">$2</span></span>');
+  var SUP_MAP = { "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9", "⁻": "−", "⁺": "+" };
+  function supify(t) {
+    t = t.replace(/\^(-?\d+)/g, function (m, d) {
+      return "<sup>" + d.replace(/-/g, "−") + "</sup>";
+    });
+    t = t.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+/g, function (m) {
+      var out = "";
+      for (var i = 0; i < m.length; i++) out += SUP_MAP[m.charAt(i)];
+      return "<sup>" + out + "</sup>";
+    });
     return t;
   }
-  var AR_LETTER = ["أ", "ب", "ج", "د"];
+  function fracify(t) {
+    var stack = [], out = "";
+    for (var i = 0; i < t.length; i++) {
+      var c = t.charAt(i);
+      if (c === "{") {
+        stack.push({ n: "", d: "", s: "n" });
+      } else if (c === "|" && stack.length) {
+        stack[stack.length - 1].s = "d";
+      } else if (c === "}" && stack.length) {
+        var f = stack.pop();
+        var html = '<span class="frac"><span class="n">' + f.n + '</span><span class="d">' + f.d + "</span></span>";
+        if (stack.length) { var p = stack[stack.length - 1]; p[p.s] += html; }
+        else out += html;
+      } else if (stack.length) {
+        var q = stack[stack.length - 1]; q[q.s] += c;
+      } else {
+        out += c;
+      }
+    }
+    return out;
+  }
+  function fmt(s) {
+    var t = esc(s).replace(/\n/g, "<br>");
+    return fracify(supify(t));
+  }
+  var OPT_LETTER = ["A", "B", "C", "D"];
 
   /* ---------- content blocks ---------- */
   function renderBlocks(blocks) {
@@ -43,10 +73,18 @@
       } else if (b.t === "f") {
         box.appendChild(el("div", "formula", fmt(b.x)));
       } else if (b.t === "note") {
-        box.appendChild(el("div", "note", "<b>ملاحظة:</b> " + fmt(b.x)));
+        box.appendChild(el("div", "note", "<b>Note:</b> " + fmt(b.x)));
+      } else if (b.t === "ar") {
+        var ar = el("div", "ar-block");
+        ar.setAttribute("dir", "rtl");
+        ar.setAttribute("lang", "ar");
+        ar.appendChild(el("div", "ar-label", "شرح بالعربي"));
+        var paras = Array.isArray(b.x) ? b.x : [b.x];
+        paras.forEach(function (t) { ar.appendChild(el("p", null, fmt(t))); });
+        box.appendChild(ar);
       } else if (b.t === "ex") {
         var ex = el("div", "example");
-        ex.appendChild(el("div", "ttl", fmt(b.title || "مثال محلول")));
+        ex.appendChild(el("div", "ttl", fmt(b.title || "Worked example")));
         var sol = el("div", "sol");
         (b.lines || []).forEach(function (line) {
           if (line.charAt(0) === "=") sol.appendChild(el("div", "formula", fmt(line.slice(1).trim())));
@@ -79,14 +117,14 @@
     var wrap = el("section", "quiz");
     var head = el("div", "quiz-head");
     head.appendChild(el("h3", null, fmt(title)));
-    head.appendChild(el("span", "count", questions.length + " سؤال اختيار من متعدد"));
+    head.appendChild(el("span", "count", questions.length + " multiple choice questions"));
     wrap.appendChild(head);
     if (opts.note) wrap.appendChild(el("p", null, fmt(opts.note)));
 
     var answered = 0, correct = 0;
     var foot = el("div", "quiz-foot");
     var pill = el("div", "score-pill", "0 / " + questions.length);
-    var reset = el("button", "btn btn-line", "إعادة المحاولة");
+    var reset = el("button", "btn btn-line", "Try again");
     reset.type = "button";
 
     questions.forEach(function (q, qi) {
@@ -98,7 +136,7 @@
       q.o.forEach(function (text, oi) {
         var b = el("button", "opt");
         b.type = "button";
-        b.innerHTML = '<span class="tag">' + AR_LETTER[oi] + "</span><span>" + fmt(text) + "</span>";
+        b.innerHTML = '<span class="tag">' + OPT_LETTER[oi] + "</span><span>" + fmt(text) + "</span>";
         b.addEventListener("click", function () {
           if (done) return;
           done = true; answered++;
@@ -110,9 +148,9 @@
             else if (ci === oi) c.classList.add("wrong");
           });
           if (!right) exp.classList.add("bad");
-          exp.innerHTML = (right ? "<b>صح ✓</b> " : "<b>الإجابة الصحيحة: " + AR_LETTER[q.a] + "</b> ") + fmt(q.e || "");
+          exp.innerHTML = (right ? "<b>Correct ✓</b> " : "<b>The correct answer is " + OPT_LETTER[q.a] + ":</b> ") + fmt(q.e || "");
           exp.classList.add("show");
-          pill.textContent = correct + " / " + questions.length + (answered === questions.length ? " — خلصت الجزء ده" : "");
+          pill.textContent = correct + " / " + questions.length + (answered === questions.length ? " — section done" : "");
         });
         optsBox.appendChild(b);
       });
@@ -133,22 +171,22 @@
     var frag = document.createDocumentFragment();
     var hero = el("section", "hero");
     hero.innerHTML =
-      '<span class="eyebrow">منهج الكيمياء العامة 1 · الفصول الخمسة</span>' +
-      "<h1>مراجعة الفاينل التفاعلية</h1>" +
-      '<p class="lede">شرح كامل للمنهج من ورق المحاضرات، وبعد كل جزء أسئلة اختيار من متعدد بتصحح نفسها وتشرح الإجابة، وفي الآخر امتحان شامل من 60 سؤالًا يطلع لك النتيجة.</p>' +
+      '<span class="eyebrow">General Chemistry 1 · the five chapters</span>' +
+      "<h1>Interactive final review</h1>" +
+      '<p class="lede">Full explanations built from the official lecture notes, with multiple choice questions after every section that mark themselves and explain the answer, and a 60-question exam at the end that scores you and breaks the result down by chapter.</p>' +
       '<div class="hero-cta">' +
-      '<a class="btn btn-primary" href="#/ch/ch1">ابدأ من الفصل الأول</a>' +
-      '<a class="btn btn-ghost" href="#/exam">جرّب الامتحان الشامل</a>' +
+      '<a class="btn btn-primary" href="#/ch/ch1">Start with chapter 1</a>' +
+      '<a class="btn btn-ghost" href="#/exam">Try the full exam</a>' +
       "</div>";
     frag.appendChild(hero);
 
     var stats = el("section", "stats");
     var nQ = Object.keys(QZ).reduce(function (s, k) { return s + (QZ[k] || []).length; }, 0);
     [
-      ["5", "فصول في المنهج"],
-      [String(nQ), "سؤال بعد كل جزء"],
-      [String(EXAM.length), "سؤال في الامتحان الشامل"],
-      ["1", "كبسولة أرقام وقوانين"]
+      ["5", "chapters in the course"],
+      [String(nQ), "questions after each section"],
+      [String(EXAM.length), "questions in the full exam"],
+      ["1", "numbers and formulas capsule"]
     ].forEach(function (s) {
       var d = el("div", "stat");
       d.appendChild(el("b", null, s[0]));
@@ -158,7 +196,7 @@
     frag.appendChild(stats);
 
     var sh = el("div", "sec-head");
-    sh.innerHTML = "<h2>فصول المنهج</h2><p class=\"hint\">كل فصل: شرح، أمثلة محلولة، ثم أسئلة عليه</p>";
+    sh.innerHTML = "<h2>The chapters</h2><p class=\"hint\">Each chapter: explanation, worked examples, then questions on it</p>";
     frag.appendChild(sh);
 
     var cards = el("div", "cards");
@@ -169,30 +207,29 @@
       a.innerHTML =
         '<span class="kicker">' + fmt(ch.num) + "</span>" +
         "<h3>" + fmt(ch.title) + "</h3>" +
-        '<span class="en">' + fmt(ch.en) + "</span>" +
         "<p>" + fmt(ch.summary) + "</p>" +
-        '<span class="card-foot"><span>' + n + ' سؤال</span><span class="go">افتح الفصل ←</span></span>';
+        '<span class="card-foot"><span>' + n + ' questions</span><span class="go">Open the chapter →</span></span>';
       cards.appendChild(a);
     });
     frag.appendChild(cards);
 
     var sh2 = el("div", "sec-head");
-    sh2.innerHTML = "<h2>أدوات المراجعة</h2><p class=\"hint\">قبل ما تدخل الامتحان</p>";
+    sh2.innerHTML = "<h2>Review tools</h2><p class=\"hint\">Before you sit the exam</p>";
     frag.appendChild(sh2);
 
     var tools = el("div", "cards");
     var t1 = el("a", "card gold");
     t1.href = "#/capsule";
-    t1.innerHTML = '<span class="kicker">مراجعة سريعة</span><h3>كبسولة الأرقام والقوانين</h3><p>كل الثوابت والصيغ اللي بتتكرر في المسائل، في صفحة واحدة.</p><span class="card-foot"><span>ثوابت + قوانين</span><span class="go">افتح ←</span></span>';
+    t1.innerHTML = '<span class="kicker">Quick review</span><h3>Numbers and formulas capsule</h3><p>Every constant and formula that repeats in the problems, on one page.</p><span class="card-foot"><span>Constants + formulas</span><span class="go">Open →</span></span>';
     tools.appendChild(t1);
     var t2 = el("a", "card gold");
     t2.href = "#/mistakes";
     var nMis = (C.mistakes || []).length;
-    t2.innerHTML = '<span class="kicker">قبل الفاينل</span><h3>بنك الأخطاء</h3><p>أشهر ' + nMis + ' غلطة في المادة، والفرق بين الصح والغلط في كل واحدة.</p><span class="card-foot"><span>' + nMis + ' خطأ</span><span class="go">افتح ←</span></span>';
+    t2.innerHTML = '<span class="kicker">Before the final</span><h3>Mistakes bank</h3><p>The ' + nMis + ' most common mistakes in the course, and the difference between the wrong and the right version of each.</p><span class="card-foot"><span>' + nMis + ' mistakes</span><span class="go">Open →</span></span>';
     tools.appendChild(t2);
     var t3 = el("a", "card gold");
     t3.href = "#/exam";
-    t3.innerHTML = '<span class="kicker">التقييم</span><h3>الامتحان الشامل</h3><p>' + EXAM.length + ' سؤال اختيار من متعدد على المنهج كله، بيتصحح ويطلع لك النتيجة وتحليل لكل فصل.</p><span class="card-foot"><span>' + EXAM.length + ' سؤال</span><span class="go">ابدأ ←</span></span>';
+    t3.innerHTML = '<span class="kicker">Assessment</span><h3>The full exam</h3><p>' + EXAM.length + ' multiple choice questions on the whole course, marked for you with a score and an analysis of every chapter.</p><span class="card-foot"><span>' + EXAM.length + ' questions</span><span class="go">Start →</span></span>';
     tools.appendChild(t3);
     frag.appendChild(tools);
 
@@ -209,7 +246,6 @@
     head.innerHTML =
       '<span class="kicker">' + fmt(ch.num) + "</span>" +
       "<h1>" + fmt(ch.title) + "</h1>" +
-      '<div class="en">' + fmt(ch.en) + "</div>" +
       "<p>" + fmt(ch.summary) + "</p>";
     main.appendChild(head);
 
@@ -219,21 +255,21 @@
 
     var qs = QZ[ch.id] || [];
     if (qs.length) {
-      main.appendChild(buildQuiz(qs, "أسئلة " + ch.title, { note: "اختار إجابة واحدة، والتصحيح يظهر فورًا مع سبب الإجابة." }));
+      main.appendChild(buildQuiz(qs, "Questions on " + ch.title, { note: "Choose one answer; the correction appears immediately with the reason." }));
     }
 
     var nav = el("div", "ch-next");
     var prev = idx > 0 ? C.chapters[idx - 1] : null;
     var next = idx < C.chapters.length - 1 ? C.chapters[idx + 1] : null;
     if (prev) {
-      var bp = el("a", "btn btn-line", "→ " + fmt(prev.title));
+      var bp = el("a", "btn btn-line", "← " + fmt(prev.title));
       bp.href = "#/ch/" + prev.id; nav.appendChild(bp);
     } else nav.appendChild(el("span"));
     if (next) {
-      var bn = el("a", "btn btn-solid", fmt(next.title) + " ←");
+      var bn = el("a", "btn btn-solid", fmt(next.title) + " →");
       bn.href = "#/ch/" + next.id; nav.appendChild(bn);
     } else {
-      var be = el("a", "btn btn-solid", "الامتحان الشامل ←");
+      var be = el("a", "btn btn-solid", "The full exam →");
       be.href = "#/exam"; nav.appendChild(be);
     }
     main.appendChild(nav);
@@ -241,26 +277,26 @@
 
   function pageCapsule() {
     var head = el("section", "ch-head");
-    head.innerHTML = '<span class="kicker">مراجعة سريعة</span><h1>كبسولة الأرقام والقوانين</h1><div class="en">Constants &amp; Formulas</div><p>كل الأرقام والصيغ اللي بتتكرر في مسائل المنهج، مجموعة في مكان واحد.</p>';
+    head.innerHTML = '<span class="kicker">Quick review</span><h1>Numbers and formulas capsule</h1><div class="en">Constants &amp; Formulas</div><p>Every number and formula that repeats in the course problems, gathered in one place.</p>';
     main.appendChild(head);
 
     var body = el("section", "ch-body");
-    body.appendChild(el("h3", null, "الثوابت"));
+    body.appendChild(el("h3", null, "The constants"));
     var g1 = el("div", "cap-grid");
     (C.capsule.constants || []).forEach(function (c) {
-      g1.appendChild(el("div", "cap", "<b>" + fmt(c.n) + "</b><code>" + esc(c.v) + "</code>" + (c.note ? "<p style='margin:6px 0 0;font-size:13.5px;color:#4a5c57'>" + fmt(c.note) + "</p>" : "")));
+      g1.appendChild(el("div", "cap", "<b>" + fmt(c.n) + "</b><code>" + fmt(c.v) + "</code>" + (c.note ? "<p style='margin:6px 0 0;font-size:13.5px;color:#4a5c57'>" + fmt(c.note) + "</p>" : "")));
     });
     body.appendChild(g1);
 
-    body.appendChild(el("h3", null, "القوانين الأساسية"));
+    body.appendChild(el("h3", null, "The basic formulas"));
     var g2 = el("div", "cap-grid");
     (C.capsule.formulas || []).forEach(function (c) {
-      g2.appendChild(el("div", "cap", "<b>" + fmt(c.n) + "</b><code>" + esc(c.v) + "</code>" + (c.note ? "<p style='margin:6px 0 0;font-size:13.5px;color:#4a5c57'>" + fmt(c.note) + "</p>" : "")));
+      g2.appendChild(el("div", "cap", "<b>" + fmt(c.n) + "</b><code>" + fmt(c.v) + "</code>" + (c.note ? "<p style='margin:6px 0 0;font-size:13.5px;color:#4a5c57'>" + fmt(c.note) + "</p>" : "")));
     });
     body.appendChild(g2);
 
     if (C.capsule.extra) {
-      body.appendChild(el("h3", null, "أرقام لازم تكون في دماغك"));
+      body.appendChild(el("h3", null, "Numbers to keep in your head"));
       body.appendChild(renderBlocks(C.capsule.extra));
     }
     main.appendChild(body);
@@ -268,7 +304,7 @@
 
   function pageMistakes() {
     var head = el("section", "ch-head");
-    head.innerHTML = '<span class="kicker">قبل الفاينل</span><h1>بنك الأخطاء</h1><div class="en">Common Mistakes</div><p>الأخطاء اللي بتتكرر في الامتحانات، وكل واحد منها بالفرق بين الغلط والصح.</p>';
+    head.innerHTML = '<span class="kicker">Before the final</span><h1>Mistakes bank</h1><div class="en">Common Mistakes</div><p>The mistakes that repeat in the exams, each one with the difference between the wrong and the right version.</p>';
     main.appendChild(head);
     var body = el("section", "ch-body");
     (C.mistakes || []).forEach(function (m) {
@@ -283,7 +319,7 @@
   }
 
   /* ---------- exam ---------- */
-  var EXAM_KEY = "chem1-exam-answers";
+  var EXAM_KEY = "chem1-exam-answers-en";
   function loadAnswers() {
     try {
       var raw = window.localStorage.getItem(EXAM_KEY);
@@ -299,16 +335,16 @@
     var shell = el("section", "exam-shell");
 
     var head = el("div");
-    head.innerHTML = '<h1 style="font-size:clamp(22px,3.4vw,30px);margin-bottom:6px">الامتحان الشامل</h1>' +
-      '<p style="color:#3d534f;margin:0 0 14px">' + EXAM.length + ' سؤال اختيار من متعدد على الفصول الخمسة. جاوب على اللي تعرفه وسيب الباقي، وفي الآخر اضغط «صحّح الامتحان» وتشوف نتيجتك وتحليل كل فصل.</p>';
+    head.innerHTML = '<h1 style="font-size:clamp(22px,3.4vw,30px);margin-bottom:6px">The full exam</h1>' +
+      '<p style="color:#3d534f;margin:0 0 14px">' + EXAM.length + ' multiple choice questions on the five chapters. Answer what you know and leave the rest, then press "Check my answers" to see your score and the breakdown by chapter.</p>';
     shell.appendChild(head);
 
     var bar = el("div", "exam-bar");
-    var meta = el("div", "meta", "0 من " + EXAM.length);
+    var meta = el("div", "meta", "0 of " + EXAM.length);
     var prog = el("div", "progress");
     var fill = el("i");
     prog.appendChild(fill);
-    var navToggle = el("button", "btn btn-line", "كل الأسئلة");
+    var navToggle = el("button", "btn btn-line", "All questions");
     navToggle.type = "button";
     navToggle.style.padding = "8px 14px";
     navToggle.style.fontSize = "14px";
@@ -337,7 +373,7 @@
 
     function refresh() {
       var n = Object.keys(examState.answers).length;
-      meta.textContent = n + " من " + EXAM.length;
+      meta.textContent = n + " of " + EXAM.length;
       fill.style.width = (n / EXAM.length * 100) + "%";
       Array.prototype.forEach.call(nav.children, function (a, i) {
         if (examState.answers[i] != null) a.classList.add("ans"); else a.classList.remove("ans");
@@ -352,7 +388,7 @@
       q.o.forEach(function (text, oi) {
         var b = el("button", "opt");
         b.type = "button";
-        b.innerHTML = '<span class="tag">' + AR_LETTER[oi] + "</span><span>" + fmt(text) + "</span>";
+        b.innerHTML = '<span class="tag">' + OPT_LETTER[oi] + "</span><span>" + fmt(text) + "</span>";
         if (examState.answers[qi] === oi) b.classList.add("sel");
         b.addEventListener("click", function () {
           if (examState.submitted) return;
@@ -369,8 +405,8 @@
     });
 
     var submitWrap = el("div", "quiz-foot");
-    var note = el("div", "meta", "الإجابات محفوظة على الجهاز، تقدر ترجع تكمل بعدين.");
-    var submit = el("button", "btn btn-solid", "صحّح الامتحان");
+    var note = el("div", "meta", "Your answers are saved on this device, so you can come back and carry on later.");
+    var submit = el("button", "btn btn-solid", "Check my answers");
     submit.type = "button";
     submitWrap.appendChild(note);
     submitWrap.appendChild(submit);
@@ -382,7 +418,7 @@
       var unanswered = EXAM.length - Object.keys(examState.answers).length;
       if (unanswered > 0 && !examState.warned) {
         examState.warned = true;
-        note.textContent = "فاضل " + unanswered + " سؤال من غير إجابة. اضغط «صحّح الامتحان» تاني لو عايز تسلّم كده.";
+        note.textContent = unanswered + " questions are still unanswered. Press Check my answers again if you want to hand it in like this.";
         note.style.color = "#b0392f";
         var firstEmpty = 0;
         while (examState.answers[firstEmpty] != null) firstEmpty++;
@@ -418,15 +454,15 @@
       '<circle cx="85" cy="85" r="72" fill="none" stroke="#eceae1" stroke-width="14"/>' +
       '<circle cx="85" cy="85" r="72" fill="none" stroke="' + color + '" stroke-width="14" stroke-linecap="round" stroke-dasharray="' + dash + " " + (circ - dash) + '"/>' +
       "</svg>" +
-      '<div class="val">' + pct + '%<small>' + score + " من " + total + "</small></div></div>" +
-      "<h3>" + (pct >= 80 ? "ممتاز، جاهز للفاينل" : pct >= 60 ? "كويس، محتاج مراجعة كام نقطة" : "محتاج تعيد المراجعة من الفصول") + "</h3>" +
-      "<p>جاوبت صح على " + score + " سؤال من " + total + ".</p>";
+      '<div class="val">' + pct + '%<small>' + score + " of " + total + "</small></div></div>" +
+      "<h3>" + (pct >= 80 ? "Excellent, you are ready for the final" : pct >= 60 ? "Good, a few points need review" : "Go back over the chapters") + "</h3>" +
+      "<p>You answered " + score + " questions correctly out of " + total + ".</p>";
     shell.appendChild(res);
 
     var bd = el("div", "breakdown");
     C.chapters.forEach(function (ch) {
       var s = perCh[ch.id]; if (!s) return;
-      bd.appendChild(el("div", "bd", "<b>" + fmt(ch.title) + "</b><span>" + s.ok + " صح من " + s.n + "</span>"));
+      bd.appendChild(el("div", "bd", "<b>" + fmt(ch.title) + "</b><span>" + s.ok + " correct of " + s.n + "</span>"));
     });
     shell.appendChild(bd);
 
@@ -434,21 +470,21 @@
       .filter(function (o) { return examState.answers[o.i] !== o.q.a; });
 
     if (wrongs.length) {
-      shell.appendChild(el("h3", null, "الأسئلة اللي محتاجة مراجعة (" + wrongs.length + ")"));
+      shell.appendChild(el("h3", null, "Questions worth reviewing (" + wrongs.length + ")"));
       wrongs.forEach(function (o) {
         var item = el("div", "qitem");
         item.innerHTML = '<div class="qtxt"><span class="qn">' + (o.i + 1) + ".</span>" + fmt(o.q.q) + "</div>" +
-          '<div class="exp show bad" style="margin-bottom:6px"><b>إجابتك:</b> ' +
-          (examState.answers[o.i] == null ? "مفيش إجابة" : AR_LETTER[examState.answers[o.i]] + " — " + fmt(o.q.o[examState.answers[o.i]])) + "</div>" +
-          '<div class="exp show"><b>الإجابة الصحيحة:</b> ' + AR_LETTER[o.q.a] + " — " + fmt(o.q.o[o.q.a]) + "<br>" + fmt(o.q.e || "") + "</div>";
+          '<div class="exp show bad" style="margin-bottom:6px"><b>Your answer:</b> ' +
+          (examState.answers[o.i] == null ? "no answer" : OPT_LETTER[examState.answers[o.i]] + " — " + fmt(o.q.o[examState.answers[o.i]])) + "</div>" +
+          '<div class="exp show"><b>The correct answer:</b> ' + OPT_LETTER[o.q.a] + " — " + fmt(o.q.o[o.q.a]) + "<br>" + fmt(o.q.e || "") + "</div>";
         shell.appendChild(item);
       });
     } else {
-      shell.appendChild(el("p", null, "كل الإجابات صح. تمام."));
+      shell.appendChild(el("p", null, "Every answer is correct. Well done."));
     }
 
     var again = el("div", "quiz-foot");
-    var b1 = el("button", "btn btn-solid", "أعد الامتحان");
+    var b1 = el("button", "btn btn-solid", "Retake the exam");
     b1.type = "button";
     b1.addEventListener("click", function () {
       examState = { answers: {}, submitted: false };
@@ -456,7 +492,7 @@
       location.hash = "#/exam";
       route();
     });
-    var b2 = el("a", "btn btn-line", "ارجع للفصول");
+    var b2 = el("a", "btn btn-line", "Back to the chapters");
     b2.href = "#/";
     again.appendChild(b1); again.appendChild(b2);
     shell.appendChild(again);
@@ -491,7 +527,7 @@
     document.title = (C.meta && C.meta.title ? C.meta.title + " — " : "") +
       (parts[0] === "ch" ? (function () {
         var t = ""; C.chapters.forEach(function (c) { if (c.id === parts[1]) t = c.title; }); return t;
-      })() : parts[0] === "exam" ? "الامتحان الشامل" : parts[0] === "capsule" ? "كبسولة الأرقام" : parts[0] === "mistakes" ? "بنك الأخطاء" : "الرئيسية");
+      })() : parts[0] === "exam" ? "The full exam" : parts[0] === "capsule" ? "Numbers capsule" : parts[0] === "mistakes" ? "Mistakes bank" : "Home");
   }
 
   document.getElementById("menuBtn").addEventListener("click", function () {

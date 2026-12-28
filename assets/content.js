@@ -1,4 +1,4 @@
 window.CONTENT = {
-  meta: { title: "الكيمياء العامة 1", subtitle: "مراجعة الفاينل التفاعلية" },
+  meta: { title: "General Chemistry 1", subtitle: "Interactive final review" },
   chapters: []
 };
