@@ -54,7 +54,12 @@ a:hover{text-decoration:underline}
 .creditbar-in{display:flex;justify-content:flex-end;align-items:center;gap:10px;padding-top:4px;padding-bottom:5px;flex-wrap:wrap}
 .credit-line{font-size:13px;font-weight:600;color:#5a6b66;letter-spacing:.2px}
 .credit-line-ar{font-family:"Cairo","Segoe UI",Tahoma,sans-serif;color:var(--teal-deep);font-size:13px;letter-spacing:0}
-.credit-line-ar:after{content:"·";margin-inline-start:10px;color:#9aa8a3;font-weight:400}
+@media (min-width:560px){
+  .credit-line-ar:after{content:"·";margin-inline-start:10px;color:#9aa8a3;font-weight:400}
+}
+@media (max-width:559px){
+  .creditbar-in{justify-content:center}
+}
 .credit-chip{
   display:inline-flex;align-items:center;gap:8px;
   background:linear-gradient(135deg,#0b4f4a,#127a6f);
