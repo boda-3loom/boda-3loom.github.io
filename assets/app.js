@@ -60,6 +60,70 @@
   }
   var OPT_LETTER = ["A", "B", "C", "D"];
 
+  /* ---------- saved answers (localStorage) ---------- */
+  var QUIZ_KEY = "chem1-quiz-answers-en";
+  function loadQuizAnswers() {
+    try {
+      var raw = window.localStorage.getItem(QUIZ_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) { return {}; }
+  }
+  function saveQuizAnswers(a) {
+    try { window.localStorage.setItem(QUIZ_KEY, JSON.stringify(a)); } catch (e) {}
+  }
+  var quizAnswers = loadQuizAnswers();
+
+  function chapterStats(id) {
+    var qs = QZ[id] || [];
+    var a = quizAnswers[id] || {};
+    var answered = 0, correct = 0;
+    qs.forEach(function (q, i) {
+      if (a[i] != null) { answered++; if (a[i] === q.a) correct++; }
+    });
+    return { total: qs.length, answered: answered, correct: correct };
+  }
+
+  function progressBlock(stats, compact) {
+    var wrap = el("div", "prog" + (compact ? " prog-sm" : ""));
+    var top = el("div", "prog-top");
+    var txt = el("span", "prog-txt");
+    var pctEl = el("span", "prog-pct");
+    top.appendChild(txt);
+    top.appendChild(pctEl);
+    var bar = el("div", "prog-bar");
+    var fill = el("i");
+    bar.appendChild(fill);
+    wrap.appendChild(top);
+    wrap.appendChild(bar);
+    wrap.update = function (st) {
+      var pct = st.total ? Math.round(st.correct / st.total * 100) : 0;
+      txt.textContent = compact
+        ? st.correct + " of " + st.total + " correct"
+        : "You answered " + st.correct + " of " + st.total + " correctly";
+      pctEl.textContent = pct + "%";
+      fill.style.width = pct + "%";
+    };
+    wrap.update(stats);
+    return wrap;
+  }
+
+  function wrongList() {
+    var out = [];
+    C.chapters.forEach(function (ch) {
+      var a = quizAnswers[ch.id] || {};
+      (QZ[ch.id] || []).forEach(function (q, i) {
+        if (a[i] != null && a[i] !== q.a) out.push({ src: ch.num + " · " + ch.title, q: q, given: a[i] });
+      });
+    });
+    if (loadSubmitted()) {
+      var ea = loadAnswers();
+      EXAM.forEach(function (q, i) {
+        if (ea[i] != null && ea[i] !== q.a) out.push({ src: "The full exam", q: q, given: ea[i] });
+      });
+    }
+    return out;
+  }
+
   /* ---------- content blocks ---------- */
   function renderBlocks(blocks) {
     var box = el("div", "blocks");
@@ -119,6 +183,12 @@
   /* ---------- quiz widget ---------- */
   function buildQuiz(questions, title, opts) {
     opts = opts || {};
+    var chId = opts.chId || null;
+    var store = {};
+    if (chId) {
+      quizAnswers[chId] = quizAnswers[chId] || {};
+      store = quizAnswers[chId];
+    }
     var wrap = el("section", "quiz");
     var head = el("div", "quiz-head");
     head.appendChild(el("h3", null, fmt(title)));
@@ -127,8 +197,11 @@
     if (opts.note) wrap.appendChild(el("p", null, fmt(opts.note)));
 
     var answered = 0, correct = 0;
+    questions.forEach(function (q, i) {
+      if (store[i] != null) { answered++; if (store[i] === q.a) correct++; }
+    });
     var foot = el("div", "quiz-foot");
-    var pill = el("div", "score-pill", "0 of " + questions.length);
+    var pill = el("div", "score-pill", correct + " of " + questions.length + (answered === questions.length ? " — section done" : ""));
     var reset = el("button", "btn btn-line", "Try again");
     reset.type = "button";
 
@@ -137,34 +210,49 @@
       item.appendChild(el("div", "qtxt", '<span class="qn">' + (qi + 1) + ".</span>" + fmt(q.q)));
       var optsBox = el("div", "opts");
       var exp = el("div", "exp");
-      var done = false;
+      var done = store[qi] != null;
+
+      function paint(chosen) {
+        Array.prototype.forEach.call(optsBox.children, function (c, ci) {
+          c.disabled = true;
+          if (ci === q.a) c.classList.add("correct");
+          else if (ci === chosen) c.classList.add("wrong");
+        });
+        if (chosen !== q.a) exp.classList.add("bad");
+        exp.innerHTML = (chosen === q.a ? "<b>Correct ✓</b> " : "<b>The correct answer is " + OPT_LETTER[q.a] + ":</b> ") + fmt(q.e || "");
+        exp.classList.add("show");
+      }
+
       q.o.forEach(function (text, oi) {
         var b = el("button", "opt");
         b.type = "button";
         b.innerHTML = '<span class="tag">' + OPT_LETTER[oi] + "</span><span>" + fmt(text) + "</span>";
         b.addEventListener("click", function () {
           if (done) return;
-          done = true; answered++;
-          var right = oi === q.a;
-          if (right) correct++;
-          Array.prototype.forEach.call(optsBox.children, function (c, ci) {
-            c.disabled = true;
-            if (ci === q.a) c.classList.add("correct");
-            else if (ci === oi) c.classList.add("wrong");
-          });
-          if (!right) exp.classList.add("bad");
-          exp.innerHTML = (right ? "<b>Correct ✓</b> " : "<b>The correct answer is " + OPT_LETTER[q.a] + ":</b> ") + fmt(q.e || "");
-          exp.classList.add("show");
+          done = true;
+          answered++;
+          if (oi === q.a) correct++;
+          store[qi] = oi;
+          saveQuizAnswers(quizAnswers);
+          paint(oi);
           pill.textContent = correct + " of " + questions.length + (answered === questions.length ? " — section done" : "");
+          if (opts.onAnswer) opts.onAnswer();
         });
         optsBox.appendChild(b);
       });
       item.appendChild(optsBox);
       item.appendChild(exp);
+      if (done) paint(store[qi]);
       wrap.appendChild(item);
     });
 
-    reset.addEventListener("click", function () { route(); });
+    reset.addEventListener("click", function () {
+      if (chId) {
+        quizAnswers[chId] = {};
+        saveQuizAnswers(quizAnswers);
+      }
+      route();
+    });
     foot.appendChild(pill);
     foot.appendChild(reset);
     wrap.appendChild(foot);
@@ -178,12 +266,28 @@
     hero.innerHTML =
       '<span class="eyebrow">General Chemistry 1 · the four chapters</span>' +
       "<h1>Interactive final review</h1>" +
+      '<p class="hero-ar" dir="rtl" lang="ar">كل ما يخص كيمياء عامة 1 مع شرح مبسط وأسئلة تدريبية على كل جزء مع إجاباتها الدقيقة وتقييم لمستواك</p>' +
       '<p class="lede">Full explanations built from the official lecture notes, with multiple choice questions after every section that mark themselves and explain the answer, and a 60-question exam at the end that scores you and breaks the result down by chapter.</p>' +
       '<div class="hero-cta">' +
       '<a class="btn btn-primary" href="#/ch/ch1">Start with chapter 1</a>' +
       '<a class="btn btn-ghost" href="#/exam">Try the full exam</a>' +
       "</div>";
     frag.appendChild(hero);
+
+    var wa = el("a", "wa-card");
+    wa.href = "https://chat.whatsapp.com/CktAiKKL11PEjVNyEUJDRj?s=cl&p=a&ilr=0";
+    wa.target = "_blank";
+    wa.rel = "noopener";
+    wa.setAttribute("dir", "rtl");
+    wa.setAttribute("lang", "ar");
+    wa.innerHTML =
+      '<span class="wa-title">علوم اسكندرية 2027 (85)</span>' +
+      '<span class="wa-ic" aria-hidden="true">' +
+      '<svg viewBox="0 0 448 512" width="26" height="26" fill="currentColor" aria-hidden="true">' +
+      '<path d="M380.9 97.1C339 55.1 283.2 32 223.9 32c-122.4 0-222 99.6-222 222 0 39.1 10.2 77.3 29.6 111L0 480l117.7-30.9c32.4 17.7 68.9 27 106.1 27h.1c122.3 0 224.1-99.6 224.1-222 0-59.3-25.2-115-67.1-157zm-157 341.6c-33.2 0-65.7-8.9-94-25.7l-6.7-4-69.8 18.3L72 359.2l-4.4-7c-18.5-29.4-28.2-63.3-28.2-98.2 0-101.7 82.8-184.5 184.6-184.5 49.3 0 95.6 19.2 130.4 54.1 34.8 34.9 56.2 81.2 56.1 130.5 0 101.8-84.9 184.6-186.6 184.6zm101.2-138.2c-5.5-2.8-32.8-16.2-37.9-18-5.1-1.9-8.8-2.8-12.5 2.8-3.7 5.6-14.3 18-17.6 21.8-3.2 3.7-6.5 4.2-12 1.4-32.6-16.3-54-29.1-75.5-66-5.7-9.8 5.7-9.1 16.3-30.3 1.8-3.7.9-6.9-.5-9.7-1.4-2.8-12.5-30.1-17.1-41.2-4.5-10.8-9.1-9.3-12.5-9.5-3.2-.2-6.9-.2-10.6-.2-3.7 0-9.7 1.4-14.8 6.9-5.1 5.6-19.4 19-19.4 46.3 0 27.3 19.9 53.7 22.6 57.4 2.8 3.7 39.1 59.7 94.8 83.8 35.2 15.2 49 16.5 66.6 13.9 10.7-1.6 32.8-13.4 37.4-26.4 4.6-13 4.6-24.1 3.2-26.4-1.3-2.5-5-3.9-10.5-6.6z"/></svg>' +
+      "</span>" +
+      '<span class="wa-line">دول هنا علشان تدخل جروبنا <span class="wa-arrow" aria-hidden="true">←</span></span>';
+    frag.appendChild(wa);
 
     var stats = el("section", "stats");
     var nQ = Object.keys(QZ).reduce(function (s, k) { return s + (QZ[k] || []).length; }, 0);
@@ -214,6 +318,7 @@
         "<h3>" + fmt(ch.title) + "</h3>" +
         "<p>" + fmt(ch.summary) + "</p>" +
         '<span class="card-foot"><span>' + n + ' questions</span><span class="go">Open the chapter →</span></span>';
+      a.appendChild(progressBlock(chapterStats(ch.id), true));
       cards.appendChild(a);
     });
     frag.appendChild(cards);
@@ -254,13 +359,22 @@
       "<p>" + fmt(ch.summary) + "</p>";
     main.appendChild(head);
 
+    var prog = progressBlock(chapterStats(ch.id));
+    var progWrap = el("section", "ch-prog");
+    progWrap.appendChild(prog);
+    main.appendChild(progWrap);
+
     var body = el("section", "ch-body");
     body.appendChild(renderBlocks(ch.blocks));
     main.appendChild(body);
 
     var qs = QZ[ch.id] || [];
     if (qs.length) {
-      main.appendChild(buildQuiz(qs, "Questions on " + ch.title, { note: "Choose one answer; the correction appears immediately with the reason." }));
+      main.appendChild(buildQuiz(qs, "Questions on " + ch.title, {
+        chId: ch.id,
+        note: "Choose one answer; the correction appears immediately with the reason. Your answers are saved on this device.",
+        onAnswer: function () { prog.update(chapterStats(ch.id)); }
+      }));
     }
 
     var nav = el("div", "ch-next");
@@ -278,6 +392,49 @@
       be.href = "#/exam"; nav.appendChild(be);
     }
     main.appendChild(nav);
+  }
+
+  function pageWrong() {
+    var head = el("section", "ch-head");
+    head.innerHTML =
+      '<span class="kicker">Review</span><h1>My wrong answers</h1>' +
+      "<p>Every question you answered wrong, in a chapter quiz or in the full exam, with your answer, the correct answer and the explanation. It saves itself, so it is still here when you come back.</p>" +
+      '<p class="ar-inline" dir="rtl" lang="ar">كل سؤال تجاوبه غلط في أسئلة الشابترات أو في الامتحان بيتجمع هنا مع إجابتك والإجابة الصح والتفسير، ويفضل محفوظ على الجهاز.</p>';
+    main.appendChild(head);
+
+    var list = wrongList();
+    var body = el("section", "ch-body");
+    var bar = el("div", "wrong-bar");
+    bar.appendChild(el("p", "wrong-count", list.length + (list.length === 1 ? " question" : " questions") + " to review"));
+    if (list.length) {
+      var clear = el("button", "btn btn-line", "Clear");
+      clear.type = "button";
+      clear.addEventListener("click", function () {
+        quizAnswers = {};
+        saveQuizAnswers(quizAnswers);
+        examState.answers = {};
+        examState.submitted = false;
+        saveAnswers({});
+        saveSubmitted(false);
+        route();
+      });
+      bar.appendChild(clear);
+    }
+    body.appendChild(bar);
+
+    if (!list.length) {
+      body.appendChild(el("p", "wrong-empty", "Nothing here yet. Any question you answer wrong will appear on this page, with the reason."));
+    }
+    list.forEach(function (w) {
+      var d = el("div", "wrong-item");
+      d.innerHTML =
+        '<div class="wi-src">' + fmt(w.src) + "</div>" +
+        '<div class="qtxt">' + fmt(w.q.q) + "</div>" +
+        '<div class="exp show bad"><b>Your answer:</b> ' + OPT_LETTER[w.given] + " — " + fmt(w.q.o[w.given]) + "</div>" +
+        '<div class="exp show"><b>The correct answer:</b> ' + OPT_LETTER[w.q.a] + " — " + fmt(w.q.o[w.q.a]) + "<br>" + fmt(w.q.e || "") + "</div>";
+      body.appendChild(d);
+    });
+    main.appendChild(body);
   }
 
   function pageCapsule() {
@@ -334,9 +491,20 @@
   function saveAnswers(a) {
     try { window.localStorage.setItem(EXAM_KEY, JSON.stringify(a)); } catch (e) {}
   }
-  var examState = { answers: loadAnswers(), submitted: false };
+  var EXAM_SUBMITTED_KEY = "chem1-exam-submitted-en";
+  function loadSubmitted() {
+    try { return window.localStorage.getItem(EXAM_SUBMITTED_KEY) === "1"; } catch (e) { return false; }
+  }
+  function saveSubmitted(v) {
+    try {
+      if (v) window.localStorage.setItem(EXAM_SUBMITTED_KEY, "1");
+      else window.localStorage.removeItem(EXAM_SUBMITTED_KEY);
+    } catch (e) {}
+  }
+  var examState = { answers: loadAnswers(), submitted: loadSubmitted() };
 
   function pageExam() {
+    if (examState.submitted) { showResult(); return; }
     var shell = el("section", "exam-shell");
 
     var head = el("div");
@@ -432,6 +600,7 @@
         return;
       }
       examState.submitted = true;
+      saveSubmitted(true);
       showResult();
     });
   }
@@ -494,12 +663,15 @@
     b1.addEventListener("click", function () {
       examState = { answers: {}, submitted: false };
       saveAnswers({});
+      saveSubmitted(false);
       location.hash = "#/exam";
       route();
     });
     var b2 = el("a", "btn btn-line", "Back to the chapters");
     b2.href = "#/";
-    again.appendChild(b1); again.appendChild(b2);
+    var b3 = el("a", "btn btn-line", "My wrong answers");
+    b3.href = "#/wrong";
+    again.appendChild(b1); again.appendChild(b2); again.appendChild(b3);
     shell.appendChild(again);
     main.appendChild(shell);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -519,6 +691,7 @@
     else if (parts[0] === "ch" && parts[1]) { pageChapter(parts[1]); setNav(parts[1]); }
     else if (parts[0] === "capsule") { pageCapsule(); setNav("capsule"); }
     else if (parts[0] === "mistakes") { pageMistakes(); setNav("mistakes"); }
+    else if (parts[0] === "wrong") { pageWrong(); setNav("wrong"); }
     else if (parts[0] === "exam") { pageExam(); setNav("exam"); }
     else if (/^q\d+$/.test(parts[0])) {
       pageExam(); setNav("exam");
@@ -532,7 +705,7 @@
     document.title = (C.meta && C.meta.title ? C.meta.title + " — " : "") +
       (parts[0] === "ch" ? (function () {
         var t = ""; C.chapters.forEach(function (c) { if (c.id === parts[1]) t = c.title; }); return t;
-      })() : parts[0] === "exam" ? "The full exam" : parts[0] === "capsule" ? "Numbers capsule" : parts[0] === "mistakes" ? "Mistakes bank" : "Home");
+      })() : parts[0] === "exam" ? "The full exam" : parts[0] === "capsule" ? "Numbers capsule" : parts[0] === "mistakes" ? "Mistakes bank" : parts[0] === "wrong" ? "My wrong answers" : "Home");
   }
 
   document.getElementById("menuBtn").addEventListener("click", function () {
