@@ -29,7 +29,7 @@
     return t;
   }
   function subify(t) {
-    return t.replace(/~([0-9]+|[a-z])/g, function (m, d) {
+    return t.replace(/~([0-9]+|[a-z]+|\([a-z]+\))/g, function (m, d) {
       return "<sub>" + d + "</sub>";
     });
   }
@@ -270,7 +270,8 @@
     capsule: '<path d="M9 3 7 21M17 3l-2 18M3.5 8.5h17M3 15.5h17"/>',
     mistakes: '<path d="M12 3.5 2.6 20h18.8z"/><path d="M12 9.2v4.6M12 17.1v.4"/>',
     wrong: '<circle cx="12" cy="12" r="8.6"/><path d="M9.2 9.2l5.6 5.6M14.8 9.2l-5.6 5.6"/>',
-    exam: '<circle cx="12" cy="13" r="8"/><path d="M12 8.8V13l3 1.9M9 2.8h6"/>'
+    exam: '<circle cx="12" cy="13" r="8"/><path d="M12 8.8V13l3 1.9M9 2.8h6"/>',
+    finalqs: '<path d="M6.4 3h8.2l4 4v13a1 1 0 0 1-1 1H6.4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14.6 3v4h4"/><path d="M8.8 13.7l2.1 2.1 4.1-4.4"/>'
   };
   var NAV_ITEMS = [
     { nav: "home", href: "#/", name: "Home", desc: "Start here" },
@@ -282,6 +283,7 @@
     { nav: "capsule", href: "#/capsule", name: "Numbers and formulas", desc: "Constants and conversions" },
     { nav: "mistakes", href: "#/mistakes", name: "Mistakes bank", desc: "Common exam mistakes" },
     { nav: "wrong", href: "#/wrong", name: "My wrong answers", desc: "Review what you missed" },
+    { nav: "finalqs", href: "#/finalqs", name: "Final exam questions", desc: "Every question from both papers" },
     { nav: "exam", href: "#/exam", name: "Full exam", desc: EXAM.length + " questions · 120 minutes", exam: true }
   ];
   function navGrid(active) {
@@ -403,6 +405,11 @@
     t3.href = "#/exam";
     t3.innerHTML = '<span class="kicker">Assessment</span><h3>The full exam</h3><p>' + EXAM.length + ' multiple choice questions on the whole course, marked for you with a score and an analysis of every chapter.</p><span class="card-foot"><span>' + EXAM.length + ' questions</span><span class="go">Start →</span></span>';
     tools.appendChild(t3);
+    var t4 = el("a", "card gold");
+    t4.href = "#/finalqs";
+    var nFq = fqTotalCount().total;
+    t4.innerHTML = '<span class="kicker">Question bank</span><h3>Final exam questions</h3><p>' + nFq + ' questions from the two final-exam papers, Part 1 and Part 2, all on one page. Every question marks itself the moment you answer it, and shows the right answer when you miss it.</p><span class="card-foot"><span>' + nFq + ' questions</span><span class="go">Open →</span></span>';
+    tools.appendChild(t4);
     frag.appendChild(tools);
 
     main.appendChild(frag);
@@ -633,7 +640,7 @@
       '<p style="color:#3d534f;margin:0 0 14px">You have <b>120 minutes</b>. The clock starts the moment you open the exam and it keeps running if you leave the page and come back, so the time you see is the time you really have left. When it reaches zero the exam is handed in on its own.</p>';
     shell.appendChild(head);
 
-    var bar = el("div", "exam-bar");
+    var bar = el("div", "exam-bar fq-bar");
     var meta = el("div", "meta", "0 of " + EXAM.length);
     var prog = el("div", "progress");
     var fill = el("i");
@@ -830,6 +837,197 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  /* ---------- final exam questions ---------- */
+  var FQ = (window.FINALQS && window.FINALQS.parts) ? window.FINALQS.parts : [];
+  var FQM = (window.FINALQS && window.FINALQS.meta) ? window.FINALQS.meta : {};
+  var FQ_KEY = "chem1-finalqs-answers-en";
+  function loadFqAnswers() {
+    try {
+      var raw = window.localStorage.getItem(FQ_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) { return {}; }
+  }
+  function saveFqAnswers(a) {
+    try { window.localStorage.setItem(FQ_KEY, JSON.stringify(a)); } catch (e) {}
+  }
+  var fqAnswers = loadFqAnswers();
+  function fqKey(pid, num) { return pid + ":" + num; }
+  function fqLetters(q) {
+    return /^[a-z]/.test(q.k) ? ["a", "b", "c", "d", "e"] : ["A", "B", "C", "D", "E"];
+  }
+  function fqRight(q) {
+    var L = fqLetters(q);
+    return q.k.split("/").map(function (k) { return L.indexOf(k); })
+      .filter(function (i) { return i >= 0; });
+  }
+  function fqPartCount(part) {
+    var answered = 0, correct = 0;
+    part.qs.forEach(function (q) {
+      var v = fqAnswers[fqKey(part.id, q.n)];
+      if (v != null) { answered++; if (fqRight(q).indexOf(v) >= 0) correct++; }
+    });
+    return { total: part.qs.length, answered: answered, correct: correct };
+  }
+  function fqTotalCount() {
+    var t = 0, a = 0, c = 0;
+    FQ.forEach(function (p) {
+      var s = fqPartCount(p);
+      t += s.total; a += s.answered; c += s.correct;
+    });
+    return { total: t, answered: a, correct: c };
+  }
+  function fqTable(tbl) {
+    var wrap = el("div", "scroll-x");
+    var tb = el("table", "data");
+    var thead = el("thead");
+    var trh = el("tr");
+    tbl.head.forEach(function (h) { trh.appendChild(el("th", null, fmt(h))); });
+    thead.appendChild(trh);
+    tb.appendChild(thead);
+    var tbody = el("tbody");
+    tbl.rows.forEach(function (r) {
+      var tr = el("tr");
+      r.forEach(function (c) { tr.appendChild(el("td", null, fmt(c))); });
+      tbody.appendChild(tr);
+    });
+    tb.appendChild(tbody);
+    wrap.appendChild(tb);
+    return wrap;
+  }
+
+  function pageFinalQs() {
+    var head = el("section", "ch-head");
+    head.innerHTML =
+      '<span class="kicker">Final exam questions</span>' +
+      "<h1>Final exam questions</h1>" +
+      '<div class="en">Part 1 and Part 2 · ' + fqTotalCount().total + " questions</div>" +
+      "<p>" + fmt(FQM.lede || "") + "</p>" +
+      '<p class="ar-inline" dir="rtl" lang="ar">' + fmt(FQM.ar || "") + "</p>";
+    main.appendChild(head);
+
+    var bar = el("div", "exam-bar fq-bar");
+    var barMeta = el("div", "meta");
+    var prog = el("div", "progress");
+    var fill = el("i");
+    prog.appendChild(fill);
+    var barScore = el("div", "score-pill");
+    var reset = el("button", "btn btn-line", "Start again");
+    reset.type = "button";
+    bar.appendChild(barMeta);
+    bar.appendChild(prog);
+    bar.appendChild(barScore);
+    bar.appendChild(reset);
+    main.appendChild(bar);
+
+    var partPills = [];
+    function paintTotals() {
+      var s = fqTotalCount();
+      barMeta.textContent = s.answered + " of " + s.total + " answered";
+      fill.style.width = (s.total ? s.answered / s.total * 100 : 0) + "%";
+      barScore.textContent = s.correct + " correct" +
+        (s.answered ? " · " + Math.round(s.correct / s.answered * 100) + "%" : "");
+      partPills.forEach(function (p) {
+        var c = fqPartCount(p.part);
+        p.el.textContent = c.answered + " of " + c.total + " answered · " + c.correct + " correct";
+      });
+    }
+
+    FQ.forEach(function (part) {
+      var box = el("section", "quiz");
+      var qh = el("div", "quiz-head");
+      qh.appendChild(el("h3", null, fmt(part.title)));
+      qh.appendChild(el("span", "count", part.qs.length + " questions"));
+      box.appendChild(qh);
+      if (part.sub) box.appendChild(el("p", "fq-sub", fmt(part.sub)));
+      if (part.note) box.appendChild(el("p", null, fmt(part.note)));
+      if (part.consts) box.appendChild(el("div", "formula", fmt(part.consts)));
+
+      part.qs.forEach(function (q) {
+        var item = el("div", "qitem");
+        item.appendChild(el("div", "qtxt", '<span class="qn">' + esc(q.n) + ".</span>" + fmt(q.q)));
+        if (q.tbl) item.appendChild(fqTable(q.tbl));
+
+        var optsBox = el("div", "opts");
+        var exp = el("div", "exp");
+        var L = fqLetters(q);
+        var right = fqRight(q);
+        var key = fqKey(part.id, q.n);
+
+        function paint(chosen) {
+          Array.prototype.forEach.call(optsBox.children, function (c, ci) {
+            c.disabled = true;
+            if (right.indexOf(ci) >= 0) c.classList.add("correct");
+            else if (ci === chosen) c.classList.add("wrong");
+          });
+          var ok = right.indexOf(chosen) >= 0;
+          if (!ok) exp.classList.add("bad");
+          var body = "";
+          if (!ok) {
+            body = right.length === 1
+              ? " — " + fmt(q.o[right[0]])
+              : " — " + right.map(function (i) { return L[i] + " " + fmt(q.o[i]); }).join(" &nbsp;·&nbsp; ");
+          }
+          exp.innerHTML = (ok ? "<b>Correct ✓</b>"
+            : "<b>The correct answer" + (right.length > 1 ? "s are " + right.map(function (i) { return L[i]; }).join(" or ") : " is " + L[right[0]]) + "</b>") +
+            body +
+            (q.e ? '<br><span class="fq-note">' + fmt(q.e) + "</span>" : "");
+          exp.classList.add("show");
+        }
+
+        q.o.forEach(function (text, oi) {
+          var b = el("button", "opt");
+          b.type = "button";
+          b.innerHTML = '<span class="tag">' + L[oi] + "</span><span>" + fmt(text) + "</span>";
+          b.addEventListener("click", function () {
+            if (b.disabled) return;
+            fqAnswers[key] = oi;
+            saveFqAnswers(fqAnswers);
+            paint(oi);
+            paintTotals();
+          });
+          optsBox.appendChild(b);
+        });
+
+        item.appendChild(optsBox);
+        item.appendChild(exp);
+        if (fqAnswers[key] != null) paint(fqAnswers[key]);
+        box.appendChild(item);
+      });
+
+      var foot = el("div", "quiz-foot");
+      var pill = el("div", "score-pill");
+      foot.appendChild(pill);
+      box.appendChild(foot);
+      partPills.push({ el: pill, part: part });
+      main.appendChild(box);
+    });
+
+    var end = el("div", "quiz-foot");
+    var again = el("button", "btn btn-line", "Start again");
+    again.type = "button";
+    var toHome = el("a", "btn btn-line", "Back to the chapters");
+    toHome.href = "#/";
+    var toExam = el("a", "btn btn-line", "The 60-question full exam");
+    toExam.href = "#/exam";
+    end.appendChild(again);
+    end.appendChild(toHome);
+    end.appendChild(toExam);
+    main.appendChild(end);
+
+    reset.addEventListener("click", function () {
+      fqAnswers = {};
+      saveFqAnswers(fqAnswers);
+      route();
+    });
+    again.addEventListener("click", function () {
+      fqAnswers = {};
+      saveFqAnswers(fqAnswers);
+      route();
+    });
+    paintTotals();
+    window.scrollTo({ top: 0 });
+  }
+
   /* ---------- router ---------- */
   function refreshSwipeHints() {
     Array.prototype.forEach.call(main.querySelectorAll(".swipe-hint"), function (h) {
@@ -872,6 +1070,7 @@
       if (window.renderPeriodicTable) window.renderPeriodicTable(main, { el: el, fmt: fmt, appendNavGrid: appendNavGrid });
       active = "periodic";
     }
+    else if (parts[0] === "finalqs") { pageFinalQs(); active = "finalqs"; }
     else if (parts[0] === "exam") { pageExam(); active = "exam"; }
     else if (/^q\d+$/.test(parts[0])) {
       pageExam(); active = "exam";
@@ -889,7 +1088,7 @@
     document.title = (C.meta && C.meta.title ? C.meta.title + " — " : "") +
       (parts[0] === "ch" ? (function () {
         var t = ""; C.chapters.forEach(function (c) { if (c.id === parts[1]) t = c.title; }); return t;
-      })() : parts[0] === "exam" ? "The full exam" : parts[0] === "capsule" ? "Numbers capsule" : parts[0] === "mistakes" ? "Mistakes bank" : parts[0] === "wrong" ? "My wrong answers" : parts[0] === "periodic" ? "Periodic Table" : "Home");
+      })() : parts[0] === "exam" ? "The full exam" : parts[0] === "capsule" ? "Numbers capsule" : parts[0] === "mistakes" ? "Mistakes bank" : parts[0] === "wrong" ? "My wrong answers" : parts[0] === "periodic" ? "Periodic Table" : parts[0] === "finalqs" ? "Final exam questions" : "Home");
   }
 
   document.getElementById("menuBtn").addEventListener("click", function () {
