@@ -266,6 +266,7 @@
     ch2: '<circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="9" ry="4"/><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(60 12 12)"/>',
     ch3: '<circle cx="12" cy="12" r="2.4"/><path d="M12 2.5v3.2M12 18.3v3.2M2.5 12h3.2M18.3 12h3.2"/><circle cx="12" cy="12" r="7.4"/>',
     ch4: '<circle cx="7" cy="12" r="3"/><circle cx="17" cy="12" r="3"/><path d="M10 12h4"/>',
+    periodic: '<rect x="3.2" y="3.2" width="17.6" height="17.6" rx="2.6"/><path d="M3.2 9.1h17.6M3.2 14.9h17.6M9.1 3.2v17.6M14.9 3.2v17.6"/>',
     capsule: '<path d="M9 3 7 21M17 3l-2 18M3.5 8.5h17M3 15.5h17"/>',
     mistakes: '<path d="M12 3.5 2.6 20h18.8z"/><path d="M12 9.2v4.6M12 17.1v.4"/>',
     wrong: '<circle cx="12" cy="12" r="8.6"/><path d="M9.2 9.2l5.6 5.6M14.8 9.2l-5.6 5.6"/>',
@@ -277,6 +278,7 @@
     { nav: "ch2", href: "#/ch/ch2", name: "Chapter 2", desc: "Atomic structure" },
     { nav: "ch3", href: "#/ch/ch3", name: "Chapter 3", desc: "Electronic structure" },
     { nav: "ch4", href: "#/ch/ch4", name: "Chapter 4", desc: "Bonds and shapes" },
+    { nav: "periodic", href: "#/periodic", name: "Periodic Table", desc: "All 118 elements" },
     { nav: "capsule", href: "#/capsule", name: "Numbers and formulas", desc: "Constants and conversions" },
     { nav: "mistakes", href: "#/mistakes", name: "Mistakes bank", desc: "Common exam mistakes" },
     { nav: "wrong", href: "#/wrong", name: "My wrong answers", desc: "Review what you missed" },
@@ -850,6 +852,10 @@
     else if (parts[0] === "capsule") { pageCapsule(); active = "capsule"; }
     else if (parts[0] === "mistakes") { pageMistakes(); active = "mistakes"; }
     else if (parts[0] === "wrong") { pageWrong(); active = "wrong"; }
+    else if (parts[0] === "periodic") {
+      if (window.renderPeriodicTable) window.renderPeriodicTable(main, { el: el, fmt: fmt, appendNavGrid: appendNavGrid });
+      active = "periodic";
+    }
     else if (parts[0] === "exam") { pageExam(); active = "exam"; }
     else if (/^q\d+$/.test(parts[0])) {
       pageExam(); active = "exam";
@@ -866,7 +872,7 @@
     document.title = (C.meta && C.meta.title ? C.meta.title + " — " : "") +
       (parts[0] === "ch" ? (function () {
         var t = ""; C.chapters.forEach(function (c) { if (c.id === parts[1]) t = c.title; }); return t;
-      })() : parts[0] === "exam" ? "The full exam" : parts[0] === "capsule" ? "Numbers capsule" : parts[0] === "mistakes" ? "Mistakes bank" : parts[0] === "wrong" ? "My wrong answers" : "Home");
+      })() : parts[0] === "exam" ? "The full exam" : parts[0] === "capsule" ? "Numbers capsule" : parts[0] === "mistakes" ? "Mistakes bank" : parts[0] === "wrong" ? "My wrong answers" : parts[0] === "periodic" ? "Periodic Table" : "Home");
   }
 
   document.getElementById("menuBtn").addEventListener("click", function () {
