@@ -602,11 +602,11 @@ i.ar{font-style:normal;font-family:"Cairo","Segoe UI",Tahoma,sans-serif}
 .fq-sub{font-size:13px;color:var(--ink-soft);margin:2px 0 10px}
 .fq-note{display:inline-block;margin-top:4px;font-size:13.5px;line-height:1.6;color:#4a5c57}
 @media (max-width:760px){
-  .fq-bar{gap:9px}
-  .fq-bar .meta{flex:1 1 100%;order:1;text-align:left}
-  .fq-bar .progress{flex:1 1 100%;order:2}
-  .fq-bar .score-pill{order:3;flex:0 0 auto;font-size:14.5px}
-  .fq-bar .btn{order:4;margin-inline-start:auto;padding:8px 16px;font-size:14px}
+  .fq-bar{padding:9px 14px;gap:8px;border-radius:12px}
+  .fq-bar .meta{flex:0 0 auto;order:1;text-align:left;font-size:12.5px}
+  .fq-bar .progress{display:none}
+  .fq-bar .score-pill{order:2;margin-inline-start:auto;font-size:13px}
+  .fq-bar .btn{display:none}
 }
 /* the eleventh section link lives in the phone menu only: the desktop row is already full */
 @media (min-width:761px){
