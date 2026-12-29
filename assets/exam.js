@@ -80,7 +80,7 @@ window.EXAM = [
   },
   {
     ch: "ch2",
-    q: "Burning butane: 58 g + 208 g gives 176 g of water + 90 g of carbon dioxide. This demonstrates the law of:",
+    q: "Burning butane: 58 g + 208 g gives 176 g of carbon dioxide + 90 g of water. This demonstrates the law of:",
     o: ["Definite proportions", "Multiple proportions", "Conservation of mass", "Atomic number"],
     a: 2,
     e: "The total mass before the reaction is 266 g and after it 266 g, so the mass is conserved."

@@ -56,7 +56,7 @@ window.CONTENT.chapters.push({
       title: "Example: burning butane",
       lines: [
         "C~4H~10 + O~2 gives H~2O + CO~2",
-        "The masses: 58 g of butane + 208 g of oxygen give 176 g of water + 90 g of carbon dioxide.",
+        "The masses: 58 g of butane + 208 g of oxygen give 176 g of carbon dioxide + 90 g of water.",
         "= 58 + 208 = 266 g before the reaction, and 176 + 90 = 266 g after it, so the mass is conserved."
       ]
     },

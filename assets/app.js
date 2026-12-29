@@ -770,7 +770,7 @@
       "</svg>" +
       '<div class="val">' + pct + '%<small>' + score + " of " + total + "</small></div></div>" +
       "<h3>" + (pct >= 80 ? "Excellent, you are ready for the final" : pct >= 60 ? "Good, a few points need review" : "Go back over the chapters") + "</h3>" +
-      "<p>You answered " + score + " questions correctly out of " + total + ".</p>" +
+      "<p>You answered " + score + " question" + (score === 1 ? "" : "s") + " correctly out of " + total + ".</p>" +
       '<p class="res-time">Time taken: <b>' + fmtClock(tookSec) + "</b> of 120:00</p>";
     shell.appendChild(res);
 
@@ -831,6 +831,22 @@
   }
 
   /* ---------- router ---------- */
+  function refreshSwipeHints() {
+    Array.prototype.forEach.call(main.querySelectorAll(".swipe-hint"), function (h) {
+      if (h.parentNode) h.parentNode.removeChild(h);
+    });
+    Array.prototype.forEach.call(main.querySelectorAll(".scroll-x"), function (w) {
+      if (w.scrollWidth <= w.clientWidth + 4) return;
+      var h = el("p", "swipe-hint");
+      h.innerHTML = '<span class="sw-ic" aria-hidden="true">\u2194</span><span>Swipe the table sideways</span>';
+      w.parentNode.insertBefore(h, w);
+    });
+  }
+  var swipeT = null;
+  window.addEventListener("resize", function () {
+    if (swipeT) clearTimeout(swipeT);
+    swipeT = setTimeout(refreshSwipeHints, 150);
+  });
   function syncHeadHeight() {
     var head = document.querySelector(".topbar");
     if (head) document.documentElement.style.setProperty("--headh", head.offsetHeight + "px");
@@ -869,6 +885,7 @@
     document.getElementById("mainnav").classList.remove("open");
     document.getElementById("menuBtn").setAttribute("aria-expanded", "false");
     if (!h.startsWith("/exam") && !/^q\d+$/.test(h)) window.scrollTo({ top: 0 });
+    refreshSwipeHints();
     document.title = (C.meta && C.meta.title ? C.meta.title + " — " : "") +
       (parts[0] === "ch" ? (function () {
         var t = ""; C.chapters.forEach(function (c) { if (c.id === parts[1]) t = c.title; }); return t;
