@@ -578,8 +578,9 @@ i.ar{font-style:normal;font-family:"Cairo","Segoe UI",Tahoma,sans-serif}
   .pp-tile{width:54px;height:54px}
   .pp-tile b{font-size:19px}
   .pp-names b{font-size:17px}
-  .pt-legend{gap:5px}
-  .lg{font-size:11px;padding:3px 8px}
+  .pt-legend{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .lg{font-size:11px;padding:3px 8px;justify-content:flex-start}
+  .lg .ar{display:none}
 }
 @media (max-width:420px){
   .pt{--cell:37px;min-width:580px}
